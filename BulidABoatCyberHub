@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local VirtualUser = game:GetService("VirtualUser")
 
 local player = Players.LocalPlayer
 if not player then
@@ -368,22 +369,18 @@ local function enableGodMode()
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     if not humanoid then return end
 
-    -- Отключаем старые подписки
     if godModeConnection1 then godModeConnection1:Disconnect() end
     if godModeConnection2 then godModeConnection2:Disconnect() end
 
-    -- Устанавливаем огромное здоровье
     humanoid.MaxHealth = 1e9
     humanoid.Health = 1e9
 
-    -- Следим за изменением Health
     godModeConnection1 = humanoid:GetPropertyChangedSignal("Health"):Connect(function()
         if humanoid.Parent and humanoid.Health < humanoid.MaxHealth and humanoid.Health > 0 then
             humanoid.Health = humanoid.MaxHealth
         end
     end)
 
-    -- Подстраховка каждый кадр
     godModeConnection2 = RunService.Stepped:Connect(function()
         if humanoid.Parent and humanoid.Health < humanoid.MaxHealth and humanoid.Health > 0 then
             humanoid.Health = humanoid.MaxHealth
@@ -447,7 +444,69 @@ local function stopNoclip()
     end
 end
 
--- Автофарм
+-- ==================== ANTI-AFK ====================
+local antiAfkEnabled = false
+local antiAfkIdleConnection = nil
+local antiAfkThread = nil
+
+local function startAntiAfk()
+    if antiAfkEnabled then return end
+    antiAfkEnabled = true
+
+    -- Основная защита: реагируем на попытку игры выкинуть за неактивность
+    if antiAfkIdleConnection then antiAfkIdleConnection:Disconnect() end
+    antiAfkIdleConnection = player.Idled:Connect(function()
+        if not antiAfkEnabled then return end
+        -- Отправляем нажатие, чтобы сбросить таймер AFK
+        pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.new())
+        end)
+    end)
+
+    -- Дополнительно: раз в 15 минут прыгаем
+    if antiAfkThread then
+        task.cancel(antiAfkThread)
+        antiAfkThread = nil
+    end
+    antiAfkThread = task.spawn(function()
+        while antiAfkEnabled do
+            local waited = 0
+            while waited < 15 * 60 and antiAfkEnabled do
+                task.wait(1)
+                waited += 1
+            end
+            if not antiAfkEnabled then break end
+
+            local char = player.Character
+            if char then
+                local humanoid = char:FindFirstChildOfClass("Humanoid")
+                if humanoid and humanoid.Health > 0 then
+                    humanoid.Jump = true
+                end
+            end
+            -- Также отправим виртуальный клик для надёжности
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+        end
+    end)
+end
+
+local function stopAntiAfk()
+    antiAfkEnabled = false
+    if antiAfkIdleConnection then
+        antiAfkIdleConnection:Disconnect()
+        antiAfkIdleConnection = nil
+    end
+    if antiAfkThread then
+        task.cancel(antiAfkThread)
+        antiAfkThread = nil
+    end
+end
+
+-- ==================== АВТОФАРМ ====================
 local autoFarmEnabled = false
 local AUTOFLY_SPEED = 400
 
@@ -507,7 +566,6 @@ local function resetCharacter()
     end
 end
 
--- Ожидание появления персонажа (с проверкой флага)
 local function waitForCharacter()
     local waitStart = tick()
     while autoFarmEnabled and not player.Character and tick() - waitStart < 20 do
@@ -518,7 +576,6 @@ end
 
 local function autoFarmLoop()
     while autoFarmEnabled do
-        -- Ждём появления персонажа
         local character = waitForCharacter()
         if not autoFarmEnabled then break end
         if not character then
@@ -533,18 +590,15 @@ local function autoFarmLoop()
             continue
         end
 
-        -- НЕМЕДЛЕННО включаем god mode и noclip
         enableGodMode()
         startNoclip()
 
-        -- Летим по точкам
         for i, target in ipairs(teleportTargets) do
             if not autoFarmEnabled then break end
             if not character.Parent then break end
             if not target or not target:IsA("BasePart") then continue end
 
             if i == #teleportTargets then
-                -- Финальная точка (сундук)
                 local abovePos = target.Position + Vector3.new(0, 12, 0)
                 flyTo(rootPart, abovePos, AUTOFLY_SPEED)
                 if not autoFarmEnabled then break end
@@ -564,7 +618,6 @@ local function autoFarmLoop()
             local oldChar = character
             resetCharacter()
 
-            -- Ждём появления нового персонажа
             local waitStart = tick()
             while autoFarmEnabled and tick() - waitStart < 15 do
                 if player.Character and player.Character ~= oldChar then
@@ -573,15 +626,12 @@ local function autoFarmLoop()
                 task.wait(0.1)
             end
 
-            -- Немедленно включаем god mode на нового персонажа
             if autoFarmEnabled and player.Character then
                 local newHumanoid = player.Character:WaitForChild("Humanoid", 5)
                 if newHumanoid then
                     enableGodMode()
                 end
             end
-
-            -- Убрана пауза task.wait(1), чтобы окно без god mode было минимальным
         end
     end
 end
@@ -589,11 +639,13 @@ end
 local function startAutoFarm()
     if autoFarmEnabled then return end
     autoFarmEnabled = true
+    startAntiAfk()
     task.spawn(function()
         local ok, err = pcall(autoFarmLoop)
         if not ok then
             warn("AutoFarm error: " .. tostring(err))
             autoFarmEnabled = false
+            stopAntiAfk()
         end
     end)
 end
@@ -602,12 +654,13 @@ local function stopAutoFarm()
     autoFarmEnabled = false
     stopNoclip()
     disableGodMode()
+    stopAntiAfk()
 end
 
 local autoFarmFeature = CreateFeatureRow(
     scrollingFrame,
     "Auto Farm",
-    "Flies to above the chest, descends slowly onto it, holds 5s, resets, restarts automatically.",
+    "Flies to above the chest, descends slowly onto it, holds 5s, resets, restarts. Anti-AFK enabled.",
     false,
     function(value)
         if value then startAutoFarm() else stopAutoFarm() end
@@ -632,7 +685,6 @@ end)
 
 -- ==================== АВТОВОССТАНОВЛЕНИЕ ПОСЛЕ СМЕРТИ ====================
 player.CharacterAdded:Connect(function(char)
-    -- СРАЗУ включаем god mode, если автофарм активен — это закрывает "окно смерти"
     if autoFarmEnabled then
         task.spawn(function()
             local humanoid = char:WaitForChild("Humanoid", 5)
@@ -645,7 +697,6 @@ player.CharacterAdded:Connect(function(char)
     task.wait(0.2)
     for _, feature in ipairs(allFeatures) do
         if feature.GetValue() and feature.onToggle then
-            -- Не вызываем повторно для Auto Farm — цикл сам себя перезапускает
             if feature.Name ~= "Auto Farm" then
                 pcall(feature.onToggle, true)
             end
