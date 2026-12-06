@@ -271,79 +271,54 @@ end
 
 -- ==================== ПОЛЁТ (ручной) ====================
 local flyEnabled = false
-local flyVelocity = nil
-local flyGyro = nil
-local flyHeartbeat = nil
+local flyConnection = nil
 local FLY_SPEED = 50
 
--- ВАЖНО: stopFly объявлена ПЕРЕД startFly, иначе startFly не видит её
-local function stopFly()
-    flyEnabled = false
-    if flyHeartbeat then flyHeartbeat:Disconnect(); flyHeartbeat = nil end
-    if flyVelocity then flyVelocity:Destroy(); flyVelocity = nil end
-    if flyGyro then flyGyro:Destroy(); flyGyro = nil end
-    local char = player.Character
-    if char then
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum then hum.PlatformStand = false end
-    end
-end
+local stopFly -- Объявляем переменную заранее, чтобы избежать ошибки nil
 
 local function startFly()
-    if flyEnabled and flyVelocity and flyGyro and flyVelocity.Parent and flyGyro.Parent then
-        return
-    end
-    stopFly()
+    if flyEnabled then return end
     local character = player.Character
-    if not character or not character:FindFirstChild("HumanoidRootPart") then
-        return
-    end
-    local rootPart = character:WaitForChild("HumanoidRootPart")
-    local humanoid = character:WaitForChild("Humanoid")
-
-    -- Отключаем физику Humanoid, чтобы BodyVelocity не подавлялся движком ходьбы
-    humanoid.PlatformStand = true
-
-    flyVelocity = Instance.new("BodyVelocity")
-    flyVelocity.Name = "FlyVelocity"
-    flyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-    flyVelocity.Velocity = Vector3.zero
-    flyVelocity.Parent = rootPart
-
-    flyGyro = Instance.new("BodyGyro")
-    flyGyro.Name = "FlyGyro"
-    flyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
-    flyGyro.D = 100
-    flyGyro.P = 9000
-    flyGyro.CFrame = rootPart.CFrame
-    flyGyro.Parent = rootPart
+    if not character then return end
+    local rootPart = character:FindFirstChild("HumanoidRootPart")
+    if not rootPart then return end
 
     flyEnabled = true
 
-    flyHeartbeat = RunService.Heartbeat:Connect(function()
-        if not flyEnabled or not flyVelocity or not flyGyro or not rootPart or not humanoid then
+    -- Используем RenderStepped для плавного движения без физики
+    flyConnection = RunService.RenderStepped:Connect(function(dt)
+        if not flyEnabled or not rootPart.Parent then
+            if stopFly then stopFly() end
             return
         end
-        if not rootPart.Parent or not humanoid.Parent then
-            stopFly()
-            return
-        end
+
         local camera = workspace.CurrentCamera
         if not camera then return end
-        local moveVector = Vector3.zero
+        local moveVector = Vector3.new(0, 0, 0)
+
+        -- Управление
         if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveVector = moveVector + camera.CFrame.LookVector end
         if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveVector = moveVector - camera.CFrame.LookVector end
         if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveVector = moveVector - camera.CFrame.RightVector end
         if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveVector = moveVector + camera.CFrame.RightVector end
         if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveVector = moveVector + Vector3.new(0, 1, 0) end
         if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift) then moveVector = moveVector - Vector3.new(0, 1, 0) end
+
         if moveVector.Magnitude > 0 then
-            flyVelocity.Velocity = moveVector.Unit * FLY_SPEED
-        else
-            flyVelocity.Velocity = Vector3.zero
+            -- Двигаем персонажа напрямую
+            rootPart.CFrame = CFrame.new(rootPart.Position + (moveVector.Unit * FLY_SPEED * dt))
+            rootPart.Velocity = Vector3.new(0, 0, 0)
         end
-        flyGyro.CFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + camera.CFrame.LookVector)
     end)
+end
+
+-- Присваиваем функцию после её объявления
+stopFly = function()
+    flyEnabled = false
+    if flyConnection then
+        flyConnection:Disconnect()
+        flyConnection = nil
+    end
 end
 
 local flyFeature = CreateFeatureRow(
