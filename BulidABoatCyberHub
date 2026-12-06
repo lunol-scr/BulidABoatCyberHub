@@ -586,7 +586,6 @@ end
 
 local function autoFarmLoop()
     while autoFarmEnabled do
-        -- Защита pcall гарантирует, что цикл не сломается даже при ошибке
         local success, err = pcall(function()
             updateTargets()
             
@@ -612,29 +611,32 @@ local function autoFarmLoop()
                     if not autoFarmEnabled or humanoid.Health <= 0 then break end
                     
                     holdPosition(rootPart, target.Position, 3)
-                    break -- ВАЖНО: Останавливаем цикл, чтобы не лететь обратно
+                    break -- Останавливаемся на сундуке
                 else
                     flyTo(rootPart, target.Position + Vector3.new(0, 3, 0), AUTOFLY_SPEED)
                 end
             end
 
             afNoclipStop()
-            disableGodMode() -- ВАЖНО: Выключаем бессмертие перед смертью, иначе он не умрет!
+            disableGodMode() -- Выключаем бессмертие, чтобы игра могла убить персонажа
 
             if autoFarmEnabled then
-                if character and humanoid and humanoid.Health > 0 then
-                    character:BreakJoints() -- Принудительно ломаем суставы
+                -- Ждем, пока игра САМА убьет персонажа (например, он утонет)
+                local waitTime = 0
+                while autoFarmEnabled and character.Parent and humanoid.Health > 0 and waitTime < 30 do
+                    task.wait(0.5)
+                    waitTime = waitTime + 0.5
                 end
                 
-                -- Безопасное ожидание респавна (ждем, пока персонаж сменится)
+                -- Ждем, пока прогрузится новый персонаж после смерти
                 local oldChar = character
-                local waitTime = 0
+                waitTime = 0
                 while player.Character == oldChar and autoFarmEnabled and waitTime < 15 do
                     task.wait(0.2)
                     waitTime = waitTime + 0.2
                 end
                 
-                task.wait(1) -- Даем карте прогрузиться
+                task.wait(1) -- Даем карте прогрузиться перед новым кругом
             end
         end)
         
