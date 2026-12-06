@@ -269,66 +269,266 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
     return featureObj
 end
 
--- ==================== ПОЛЁТ (ручной) ====================
-local flyEnabled = false
-local flyConnection = nil
-local FLY_SPEED = 50
+-- ==================== ПОЛЁТ С ПОДДЕРЖКОЙ ТЕЛЕФОНА ====================
+local currentSpeed = 50 -- Базовая скорость полета
 
-local stopFly -- Объявляем переменную заранее, чтобы избежать ошибки nil
+-- Интерфейс управления (джойстик и кнопки)
+local flyControlsGui = Instance.new("Frame")
+flyControlsGui.Name = "FlyControls"
+flyControlsGui.Size = UDim2.new(1, 0, 1, 0)
+flyControlsGui.BackgroundTransparency = 1
+flyControlsGui.Visible = false
+flyControlsGui.ZIndex = 50
+flyControlsGui.Parent = screenGui
 
-local function startFly()
-    if flyEnabled then return end
-    local character = player.Character
-    if not character then return end
-    local rootPart = character:FindFirstChild("HumanoidRootPart")
-    if not rootPart then return end
+-- Джойстик (левый нижний угол)
+local joystickBG = Instance.new("Frame")
+joystickBG.Name = "JoystickBG"
+joystickBG.Size = UDim2.fromOffset(130, 130)
+joystickBG.Position = UDim2.new(0, 30, 1, -170)
+joystickBG.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+joystickBG.BackgroundTransparency = 0.4
+joystickBG.BorderSizePixel = 0
+joystickBG.ZIndex = 50
+joystickBG.Parent = flyControlsGui
 
-    flyEnabled = true
+local joystickBGCorner = Instance.new("UICorner")
+joystickBGCorner.CornerRadius = UDim.new(1, 0)
+joystickBGCorner.Parent = joystickBG
 
-    -- Используем RenderStepped для плавного движения без физики
-    flyConnection = RunService.RenderStepped:Connect(function(dt)
-        if not flyEnabled or not rootPart.Parent then
-            if stopFly then stopFly() end
-            return
-        end
+local joystickBGStroke = Instance.new("UIStroke")
+joystickBGStroke.Color = Color3.fromRGB(80, 80, 80) -- Заменено COLORS.border
+joystickBGStroke.Thickness = 2
+joystickBGStroke.Parent = joystickBG
 
-        local camera = workspace.CurrentCamera
-        if not camera then return end
-        local moveVector = Vector3.new(0, 0, 0)
+local joystickKnob = Instance.new("Frame")
+joystickKnob.Name = "JoystickKnob"
+joystickKnob.Size = UDim2.fromOffset(55, 55)
+joystickKnob.AnchorPoint = Vector2.new(0.5, 0.5)
+joystickKnob.Position = UDim2.new(0.5, 0, 0.5, 0)
+joystickKnob.BackgroundColor3 = Color3.fromRGB(0, 150, 0) -- Заменено COLORS.toggleOn
+joystickKnob.BorderSizePixel = 0
+joystickKnob.ZIndex = 51
+joystickKnob.Parent = joystickBG
 
-        -- Управление
-        if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveVector = moveVector + camera.CFrame.LookVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveVector = moveVector - camera.CFrame.LookVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveVector = moveVector - camera.CFrame.RightVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveVector = moveVector + camera.CFrame.RightVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveVector = moveVector + Vector3.new(0, 1, 0) end
-        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift) then moveVector = moveVector - Vector3.new(0, 1, 0) end
+local joystickKnobCorner = Instance.new("UICorner")
+joystickKnobCorner.CornerRadius = UDim.new(1, 0)
+joystickKnobCorner.Parent = joystickKnob
 
-        if moveVector.Magnitude > 0 then
-            -- Двигаем персонажа напрямую
-            rootPart.CFrame = CFrame.new(rootPart.Position + (moveVector.Unit * FLY_SPEED * dt))
-            rootPart.Velocity = Vector3.new(0, 0, 0)
-        end
-    end)
+-- Кнопки вверх/вниз (правый нижний угол)
+local upButton = Instance.new("TextButton")
+upButton.Name = "UpButton"
+upButton.Size = UDim2.fromOffset(60, 60)
+upButton.Position = UDim2.new(1, -90, 1, -230)
+upButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+upButton.BackgroundTransparency = 0.4
+upButton.Text = "▲"
+upButton.TextColor3 = Color3.fromRGB(255, 255, 255) -- Заменено COLORS.text
+upButton.Font = Enum.Font.GothamBold
+upButton.TextSize = 22
+upButton.AutoButtonColor = false
+upButton.ZIndex = 50
+upButton.Parent = flyControlsGui
+
+local upButtonCorner = Instance.new("UICorner")
+upButtonCorner.CornerRadius = UDim.new(1, 0)
+upButtonCorner.Parent = upButton
+
+local downButton = Instance.new("TextButton")
+downButton.Name = "DownButton"
+downButton.Size = UDim2.fromOffset(60, 60)
+downButton.Position = UDim2.new(1, -90, 1, -160)
+downButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+downButton.BackgroundTransparency = 0.4
+downButton.Text = "▼"
+downButton.TextColor3 = Color3.fromRGB(255, 255, 255) -- Заменено COLORS.text
+downButton.Font = Enum.Font.GothamBold
+downButton.TextSize = 22
+downButton.AutoButtonColor = false
+downButton.ZIndex = 50
+downButton.Parent = flyControlsGui
+
+local downButtonCorner = Instance.new("UICorner")
+downButtonCorner.CornerRadius = UDim.new(1, 0)
+downButtonCorner.Parent = downButton
+
+-- Состояние джойстика и кнопок
+local joystickVector = Vector2.new(0, 0)
+local joystickInputId = nil
+local joystickRadius = 40
+
+local upHeld = false
+local downHeld = false
+
+local function resetJoystick()
+	joystickInputId = nil
+	joystickVector = Vector2.new(0, 0)
+	TweenService:Create(joystickKnob, TweenInfo.new(0.15), {Position = UDim2.new(0.5, 0, 0.5, 0)}):Play()
 end
 
--- Присваиваем функцию после её объявления
+joystickBG.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		joystickInputId = input
+		local center = joystickBG.AbsolutePosition + joystickBG.AbsoluteSize / 2
+		local pos = Vector2.new(input.Position.X, input.Position.Y)
+		local offset = pos - center
+		if offset.Magnitude > joystickRadius then
+			offset = offset.Unit * joystickRadius
+		end
+		joystickKnob.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
+		joystickVector = Vector2.new(offset.X / joystickRadius, offset.Y / joystickRadius)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if joystickInputId and input == joystickInputId then
+		local center = joystickBG.AbsolutePosition + joystickBG.AbsoluteSize / 2
+		local pos = Vector2.new(input.Position.X, input.Position.Y)
+		local offset = pos - center
+		if offset.Magnitude > joystickRadius then
+			offset = offset.Unit * joystickRadius
+		end
+		joystickKnob.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
+		joystickVector = Vector2.new(offset.X / joystickRadius, offset.Y / joystickRadius)
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if joystickInputId and input == joystickInputId then
+		resetJoystick()
+	end
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		upHeld = false
+		downHeld = false
+	end
+end)
+
+upButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		upHeld = true
+	end
+end)
+upButton.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		upHeld = false
+	end
+end)
+
+downButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		downHeld = true
+	end
+end)
+downButton.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		downHeld = false
+	end
+end)
+
+local flyBodyVelocity = nil
+local flyBodyGyro = nil
+local flyConnection = nil
+local stopFly -- Объявляем заранее
+
+local function startFly()
+	if flyConnection then
+		flyConnection:Disconnect()
+		flyConnection = nil
+	end
+	if flyBodyVelocity then
+		flyBodyVelocity:Destroy()
+		flyBodyVelocity = nil
+	end
+	if flyBodyGyro then
+		flyBodyGyro:Destroy()
+		flyBodyGyro = nil
+	end
+
+	local char = player.Character
+	local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+	if not rootPart or not humanoid then return end
+
+	flyBodyVelocity = Instance.new("BodyVelocity")
+	flyBodyVelocity.MaxForce = Vector3.new(400000, 400000, 400000)
+	flyBodyVelocity.Velocity = Vector3.zero
+	flyBodyVelocity.Parent = rootPart
+
+	flyBodyGyro = Instance.new("BodyGyro")
+	flyBodyGyro.MaxTorque = Vector3.new(400000, 400000, 400000)
+	flyBodyGyro.CFrame = rootPart.CFrame
+	flyBodyGyro.Parent = rootPart
+
+	humanoid.PlatformStand = true
+	flyControlsGui.Visible = true
+
+	flyConnection = RunService.RenderStepped:Connect(function()
+		if not flyBodyVelocity or not flyBodyGyro or not flyBodyVelocity.Parent then return end
+		local camera = workspace.CurrentCamera
+		if not camera then return end
+
+		local moveDirection = Vector3.zero
+
+		-- Ввод с клавиатуры (ПК)
+		local keys = UserInputService:GetKeysPressed()
+		for _, key in ipairs(keys) do
+			if key.KeyCode == Enum.KeyCode.W then
+				moveDirection += camera.CFrame.LookVector
+			elseif key.KeyCode == Enum.KeyCode.S then
+				moveDirection -= camera.CFrame.LookVector
+			elseif key.KeyCode == Enum.KeyCode.A then
+				moveDirection -= camera.CFrame.RightVector
+			elseif key.KeyCode == Enum.KeyCode.D then
+				moveDirection += camera.CFrame.RightVector
+			end
+		end
+
+		-- Ввод с джойстика (телефон/сенсор)
+		if joystickVector.Magnitude > 0.05 then
+			moveDirection += camera.CFrame.LookVector * (-joystickVector.Y)
+			moveDirection += camera.CFrame.RightVector * (joystickVector.X)
+		end
+
+		-- Вертикальное перемещение (кнопки вверх/вниз)
+		if upHeld then
+			moveDirection += Vector3.new(0, 1, 0)
+		end
+		if downHeld then
+			moveDirection += Vector3.new(0, -1, 0)
+		end
+
+		local flySpeed = currentSpeed or 50
+		if moveDirection.Magnitude > 0 then
+			moveDirection = moveDirection.Unit * flySpeed
+		end
+
+		flyBodyVelocity.Velocity = moveDirection
+		flyBodyGyro.CFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + camera.CFrame.LookVector)
+	end)
+end
+
 stopFly = function()
-    flyEnabled = false
-    if flyConnection then
-        flyConnection:Disconnect()
-        flyConnection = nil
-    end
+	if flyConnection then flyConnection:Disconnect(); flyConnection = nil end
+	if flyBodyVelocity then flyBodyVelocity:Destroy(); flyBodyVelocity = nil end
+	if flyBodyGyro then flyBodyGyro:Destroy(); flyBodyGyro = nil end
+	local char = player.Character
+	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+	if humanoid then humanoid.PlatformStand = false end
+	
+	flyControlsGui.Visible = false
+	resetJoystick()
+	upHeld = false
+	downHeld = false
 end
 
 local flyFeature = CreateFeatureRow(
-    scrollingFrame,
-    "Полёт",
-    "Позволяет летать. Управление: WASD, Space, Shift.",
-    false,
-    function(value)
-        if value then startFly() else stopFly() end
-    end
+	scrollingFrame,
+	"Полёт",
+	"Свободный полёт (WASD или джойстик на телефоне)",
+	false,
+	function(enabled) 
+		if enabled then startFly() else stopFly() end 
+	end
 )
 -- ==================== БЕССМЕРТИЕ ====================
 local godModeConnection1 = nil
