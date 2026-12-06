@@ -257,7 +257,7 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
         SetValue = function(value)
             isOn = value
             updateVisual()
-            if onToggle then onToggle(isOn) end
+            if onToggle then onToggle(value) end
         end,
         GetValue = function() return isOn end,
         Row = row,
@@ -593,7 +593,11 @@ local function autoFarmLoop()
             if not character then player.CharacterAdded:Wait(); character = player.Character end
             local humanoid = character:WaitForChild("Humanoid", 10)
             local rootPart = character:WaitForChild("HumanoidRootPart", 10)
-            if not humanoid or not rootPart then return end
+            
+            if not humanoid or not rootPart or humanoid.Health <= 0 then 
+                task.wait(1)
+                return 
+            end
 
             enableGodMode()
             afNoclipStart()
@@ -611,7 +615,7 @@ local function autoFarmLoop()
                     if not autoFarmEnabled or humanoid.Health <= 0 then break end
                     
                     holdPosition(rootPart, target.Position, 3)
-                    break -- Останавливаемся на сундуке
+                    break -- Останавливаемся на сундуке, чтобы не лететь обратно
                 else
                     flyTo(rootPart, target.Position + Vector3.new(0, 3, 0), AUTOFLY_SPEED)
                 end
@@ -621,28 +625,40 @@ local function autoFarmLoop()
             disableGodMode() -- Выключаем бессмертие, чтобы игра могла убить персонажа
 
             if autoFarmEnabled then
-                -- Ждем, пока игра САМА убьет персонажа (например, он утонет)
-                local waitTime = 0
-                while autoFarmEnabled and character.Parent and humanoid.Health > 0 and waitTime < 30 do
+                -- Ждем, пока игра сама убьет (например, утонет)
+                local waitStart = tick()
+                while autoFarmEnabled and humanoid.Parent and humanoid.Health > 0 and (tick() - waitStart < 10) do
                     task.wait(0.5)
-                    waitTime = waitTime + 0.5
                 end
-                
-                -- Ждем, пока прогрузится новый персонаж после смерти
-                local oldChar = character
-                waitTime = 0
-                while player.Character == oldChar and autoFarmEnabled and waitTime < 15 do
-                    task.wait(0.2)
-                    waitTime = waitTime + 0.2
+
+                -- Если игра не убила за 10 секунд, летим в пустоту, чтобы убила игра
+                if autoFarmEnabled and humanoid.Parent and humanoid.Health > 0 then
+                    if rootPart and rootPart.Parent then
+                        rootPart.CFrame = CFrame.new(0, -500, 0)
+                    end
                 end
-                
-                task.wait(1) -- Даем карте прогрузиться перед новым кругом
+
+                -- Безопасное ожидание респавна
+                if autoFarmEnabled then
+                    if humanoid.Parent and humanoid.Health > 0 then
+                        humanoid.Died:Wait()
+                    end
+                    
+                    local oldChar = character
+                    local timeout = 0
+                    while player.Character == oldChar and autoFarmEnabled and timeout < 15 do
+                        task.wait(0.2)
+                        timeout = timeout + 0.2
+                    end
+                    
+                    task.wait(1) -- Даем карте прогрузиться перед новым кругом
+                end
             end
         end)
         
         if not success then
             warn("[Автофарм] Ошибка в цикле: " .. tostring(err))
-            task.wait(2) -- Ждем 2 секунды и пробуем снова
+            task.wait(2)
         end
     end
 end
