@@ -1,10 +1,8 @@
 -- ==================== АВТО-РЕДЖОЙН (НАСТРОЙКА) ====================
--- Твоя ссылка для авто-перезапуска после телепорта
 local script_url = "https://raw.githubusercontent.com/lunol-scr/BulidABoatCyberHub/refs/heads/main/BulidABoatCyberHub"
 
 local queue_func = queue_on_teleport or queueteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport) or (codex and codex.queue_on_teleport)
 if queue_func then
-    -- Готовим команду для нового сервера
     queue_func('loadstring(game:HttpGet("' .. script_url .. '"))()')
 end
 
@@ -22,19 +20,12 @@ local playerGui = player:WaitForChild("PlayerGui")
 
 -- Удаление старых копий GUI
 local function destroyOldGUIs()
-    local destroyed = 0
     for _, gui in ipairs(playerGui:GetChildren()) do
-        if gui:IsA("ScreenGui") and gui.Name == "BulidABoatCyberHub" then
-            gui:Destroy()
-            destroyed += 1
-        end
+        if gui:IsA("ScreenGui") and gui.Name == "BulidABoatCyberHub" then gui:Destroy() end
     end
     local CoreGui = game:GetService("CoreGui")
     for _, gui in ipairs(CoreGui:GetChildren()) do
-        if gui:IsA("ScreenGui") and gui.Name == "BulidABoatCyberHub" then
-            pcall(function() gui:Destroy() end)
-            destroyed += 1
-        end
+        if gui:IsA("ScreenGui") and gui.Name == "BulidABoatCyberHub" then pcall(function() gui:Destroy() end) end
     end
 end
 destroyOldGUIs()
@@ -47,17 +38,14 @@ screenGui.Enabled = true
 screenGui.Parent = playerGui
 
 local mainFrame = Instance.new("Frame")
-mainFrame.Name = "MainFrame"
 mainFrame.Size = UDim2.new(0, 300, 0, 400)
 mainFrame.Position = UDim2.new(0.5, -150, 0.5, -200)
 mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
-mainFrame.Visible = true
 mainFrame.Parent = screenGui
 
 local topBar = Instance.new("Frame")
-topBar.Name = "TopBar"
 topBar.Size = UDim2.new(1, 0, 0, 30)
 topBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 topBar.BorderSizePixel = 0
@@ -74,17 +62,14 @@ titleLabel.TextSize = 16
 titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.Parent = topBar
 
--- Поддержка перетаскивания (ПК и Телефон)
 local dragSupported = pcall(function()
     local dragDetector = Instance.new("UIDragDetector")
-    dragDetector.ResponseStyle = Enum.ResponseStyle.Drag
     dragDetector.Target = mainFrame
     dragDetector.Parent = topBar
 end)
 
 if not dragSupported then
-    local dragging = false
-    local dragOffset = Vector2.new(0, 0)
+    local dragging, dragOffset = false, Vector2.new(0, 0)
     topBar.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
@@ -99,9 +84,7 @@ if not dragSupported then
         end
     end)
     UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
     end)
 end
 
@@ -140,15 +123,12 @@ local featureContainer = Instance.new("Frame")
 featureContainer.Size = UDim2.new(1, 0, 1, -60)
 featureContainer.Position = UDim2.new(0, 0, 0, 30)
 featureContainer.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-featureContainer.BorderSizePixel = 0
 featureContainer.Parent = mainFrame
 
 local scrollingFrame = Instance.new("ScrollingFrame")
 scrollingFrame.Size = UDim2.new(1, 0, 1, 0)
 scrollingFrame.BackgroundTransparency = 1
-scrollingFrame.BorderSizePixel = 0
 scrollingFrame.ScrollBarThickness = 4
-scrollingFrame.ScrollBarImageColor3 = Color3.fromRGB(100, 100, 100)
 scrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
 scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 scrollingFrame.Parent = featureContainer
@@ -164,7 +144,6 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, -20, 0, 80)
     row.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-    row.BorderSizePixel = 0
     row.Parent = parent
 
     local nameLabel = Instance.new("TextLabel")
@@ -194,14 +173,12 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
     toggleFrame.Size = UDim2.new(0, 50, 0, 24)
     toggleFrame.Position = UDim2.new(1, -60, 0, 10)
     toggleFrame.BackgroundColor3 = initialValue and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(80, 80, 80)
-    toggleFrame.BorderSizePixel = 0
     toggleFrame.Parent = row
 
     local knob = Instance.new("Frame")
     knob.Size = UDim2.new(0, 20, 0, 20)
     knob.Position = initialValue and UDim2.new(1, -22, 0, 2) or UDim2.new(0, 2, 0, 2)
     knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    knob.BorderSizePixel = 0
     knob.Parent = toggleFrame
 
     local stateLabel = Instance.new("TextLabel")
@@ -243,7 +220,6 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
         Name = name,
         onToggle = onToggle
     }
-
     table.insert(allFeatures, featureObj)
     return featureObj
 end
@@ -251,7 +227,6 @@ end
 -- ==================== ПОЛЁТ С ПОДДЕРЖКОЙ ТЕЛЕФОНА ====================
 local currentSpeed = 50
 local flyControlsGui = Instance.new("Frame")
-flyControlsGui.Name = "FlyControls"
 flyControlsGui.Size = UDim2.new(1, 0, 1, 0)
 flyControlsGui.BackgroundTransparency = 1
 flyControlsGui.Visible = false
@@ -263,7 +238,6 @@ joystickBG.Size = UDim2.fromOffset(130, 130)
 joystickBG.Position = UDim2.new(0, 30, 1, -170)
 joystickBG.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
 joystickBG.BackgroundTransparency = 0.4
-joystickBG.BorderSizePixel = 0
 joystickBG.ZIndex = 50
 joystickBG.Parent = flyControlsGui
 
@@ -271,17 +245,11 @@ local joystickBGCorner = Instance.new("UICorner")
 joystickBGCorner.CornerRadius = UDim.new(1, 0)
 joystickBGCorner.Parent = joystickBG
 
-local joystickBGStroke = Instance.new("UIStroke")
-joystickBGStroke.Color = Color3.fromRGB(80, 80, 80)
-joystickBGStroke.Thickness = 2
-joystickBGStroke.Parent = joystickBG
-
 local joystickKnob = Instance.new("Frame")
 joystickKnob.Size = UDim2.fromOffset(55, 55)
 joystickKnob.AnchorPoint = Vector2.new(0.5, 0.5)
 joystickKnob.Position = UDim2.new(0.5, 0, 0.5, 0)
 joystickKnob.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
-joystickKnob.BorderSizePixel = 0
 joystickKnob.ZIndex = 51
 joystickKnob.Parent = joystickBG
 
@@ -298,13 +266,8 @@ upButton.Text = "▲"
 upButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 upButton.Font = Enum.Font.GothamBold
 upButton.TextSize = 22
-upButton.AutoButtonColor = false
 upButton.ZIndex = 50
 upButton.Parent = flyControlsGui
-
-local upButtonCorner = Instance.new("UICorner")
-upButtonCorner.CornerRadius = UDim.new(1, 0)
-upButtonCorner.Parent = upButton
 
 local downButton = Instance.new("TextButton")
 downButton.Size = UDim2.fromOffset(60, 60)
@@ -315,19 +278,12 @@ downButton.Text = "▼"
 downButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 downButton.Font = Enum.Font.GothamBold
 downButton.TextSize = 22
-downButton.AutoButtonColor = false
 downButton.ZIndex = 50
 downButton.Parent = flyControlsGui
 
-local downButtonCorner = Instance.new("UICorner")
-downButtonCorner.CornerRadius = UDim.new(1, 0)
-downButtonCorner.Parent = downButton
-
 local joystickVector = Vector2.new(0, 0)
-local joystickInputId = nil
+local joystickInputId, upHeld, downHeld = nil, false, false
 local joystickRadius = 40
-local upHeld = false
-local downHeld = false
 
 local function resetJoystick()
 	joystickInputId = nil
@@ -339,8 +295,7 @@ joystickBG.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 		joystickInputId = input
 		local center = joystickBG.AbsolutePosition + joystickBG.AbsoluteSize / 2
-		local pos = Vector2.new(input.Position.X, input.Position.Y)
-		local offset = pos - center
+		local offset = Vector2.new(input.Position.X, input.Position.Y) - center
 		if offset.Magnitude > joystickRadius then offset = offset.Unit * joystickRadius end
 		joystickKnob.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
 		joystickVector = Vector2.new(offset.X / joystickRadius, offset.Y / joystickRadius)
@@ -350,8 +305,7 @@ end)
 UserInputService.InputChanged:Connect(function(input)
 	if joystickInputId and input == joystickInputId then
 		local center = joystickBG.AbsolutePosition + joystickBG.AbsoluteSize / 2
-		local pos = Vector2.new(input.Position.X, input.Position.Y)
-		local offset = pos - center
+		local offset = Vector2.new(input.Position.X, input.Position.Y) - center
 		if offset.Magnitude > joystickRadius then offset = offset.Unit * joystickRadius end
 		joystickKnob.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
 		joystickVector = Vector2.new(offset.X / joystickRadius, offset.Y / joystickRadius)
@@ -361,29 +315,16 @@ end)
 UserInputService.InputEnded:Connect(function(input)
 	if joystickInputId and input == joystickInputId then resetJoystick() end
 	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-		upHeld = false
-		downHeld = false
+		upHeld, downHeld = false, false
 	end
 end)
 
-upButton.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then upHeld = true end
-end)
-upButton.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then upHeld = false end
-end)
+upButton.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then upHeld = true end end)
+upButton.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then upHeld = false end end)
+downButton.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then downHeld = true end end)
+downButton.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then downHeld = false end end)
 
-downButton.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then downHeld = true end
-end)
-downButton.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then downHeld = false end
-end)
-
-local flyBodyVelocity = nil
-local flyBodyGyro = nil
-local flyConnection = nil
-local stopFly 
+local flyBodyVelocity, flyBodyGyro, flyConnection, stopFly = nil, nil, nil, nil
 
 local function startFly()
 	if flyConnection then flyConnection:Disconnect(); flyConnection = nil end
@@ -395,15 +336,13 @@ local function startFly()
 	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 	if not rootPart or not humanoid then return end
 
-	flyBodyVelocity = Instance.new("BodyVelocity")
+	flyBodyVelocity = Instance.new("BodyVelocity", rootPart)
 	flyBodyVelocity.MaxForce = Vector3.new(400000, 400000, 400000)
 	flyBodyVelocity.Velocity = Vector3.zero
-	flyBodyVelocity.Parent = rootPart
 
-	flyBodyGyro = Instance.new("BodyGyro")
+	flyBodyGyro = Instance.new("BodyGyro", rootPart)
 	flyBodyGyro.MaxTorque = Vector3.new(400000, 400000, 400000)
 	flyBodyGyro.CFrame = rootPart.CFrame
-	flyBodyGyro.Parent = rootPart
 
 	humanoid.PlatformStand = true
 	flyControlsGui.Visible = true
@@ -412,11 +351,9 @@ local function startFly()
 		if not flyBodyVelocity or not flyBodyGyro or not flyBodyVelocity.Parent then return end
 		local camera = workspace.CurrentCamera
 		if not camera then return end
-
 		local moveDirection = Vector3.zero
 
-		local keys = UserInputService:GetKeysPressed()
-		for _, key in ipairs(keys) do
+		for _, key in ipairs(UserInputService:GetKeysPressed()) do
 			if key.KeyCode == Enum.KeyCode.W then moveDirection += camera.CFrame.LookVector
 			elseif key.KeyCode == Enum.KeyCode.S then moveDirection -= camera.CFrame.LookVector
 			elseif key.KeyCode == Enum.KeyCode.A then moveDirection -= camera.CFrame.RightVector
@@ -428,13 +365,10 @@ local function startFly()
 			moveDirection += camera.CFrame.LookVector * (-joystickVector.Y)
 			moveDirection += camera.CFrame.RightVector * (joystickVector.X)
 		end
-
 		if upHeld then moveDirection += Vector3.new(0, 1, 0) end
 		if downHeld then moveDirection += Vector3.new(0, -1, 0) end
 
-		local flySpeed = currentSpeed or 50
-		if moveDirection.Magnitude > 0 then moveDirection = moveDirection.Unit * flySpeed end
-
+		if moveDirection.Magnitude > 0 then moveDirection = moveDirection.Unit * (currentSpeed or 50) end
 		flyBodyVelocity.Velocity = moveDirection
 		flyBodyGyro.CFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + camera.CFrame.LookVector)
 	end)
@@ -447,11 +381,9 @@ stopFly = function()
 	local char = player.Character
 	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 	if humanoid then humanoid.PlatformStand = false end
-	
 	flyControlsGui.Visible = false
 	resetJoystick()
-	upHeld = false
-	downHeld = false
+	upHeld, downHeld = false, false
 end
 
 local flyFeature = CreateFeatureRow(scrollingFrame, "Полёт", "Свободный полёт (WASD / джойстик)", false, function(enabled) 
@@ -459,57 +391,41 @@ local flyFeature = CreateFeatureRow(scrollingFrame, "Полёт", "Свобод�
 end)
 
 -- ==================== БЕССМЕРТИЕ ====================
-local godModeConnection1 = nil
-local godModeConnection2 = nil
+local godModeConnection1, godModeConnection2 = nil, nil
 
 local function enableGodMode()
-    local character = player.Character
-    if not character then return end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
     if not humanoid then return end
-
     if godModeConnection1 then godModeConnection1:Disconnect() end
     if godModeConnection2 then godModeConnection2:Disconnect() end
-
-    humanoid.MaxHealth = 1e9
-    humanoid.Health = 1e9
-
+    humanoid.MaxHealth, humanoid.Health = 1e9, 1e9
     godModeConnection1 = humanoid:GetPropertyChangedSignal("Health"):Connect(function()
-        if humanoid.Parent and humanoid.Health < humanoid.MaxHealth and humanoid.Health > 0 then
-            humanoid.Health = humanoid.MaxHealth
-        end
+        if humanoid.Parent and humanoid.Health < humanoid.MaxHealth and humanoid.Health > 0 then humanoid.Health = humanoid.MaxHealth end
     end)
-
     godModeConnection2 = RunService.Stepped:Connect(function()
-        if humanoid.Parent and humanoid.Health < humanoid.MaxHealth and humanoid.Health > 0 then
-            humanoid.Health = humanoid.MaxHealth
-        end
+        if humanoid.Parent and humanoid.Health < humanoid.MaxHealth and humanoid.Health > 0 then humanoid.Health = humanoid.MaxHealth end
     end)
 end
 
 local function disableGodMode()
     if godModeConnection1 then godModeConnection1:Disconnect(); godModeConnection1 = nil end
     if godModeConnection2 then godModeConnection2:Disconnect(); godModeConnection2 = nil end
-    local character = player.Character
-    if not character then return end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not humanoid then return end
-    if humanoid.MaxHealth > 1000 then humanoid.MaxHealth = 100 end
-    if humanoid.Health > humanoid.MaxHealth then humanoid.Health = humanoid.MaxHealth end
+    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        if humanoid.MaxHealth > 1000 then humanoid.MaxHealth = 100 end
+        if humanoid.Health > humanoid.MaxHealth then humanoid.Health = humanoid.MaxHealth end
+    end
 end
 
--- ==================== НОКЛИП (РУЧНОЙ) ====================
-local noclipEnabled = false
-local noclipConnection = nil
+-- ==================== НОКЛИП ====================
+local noclipEnabled, noclipConnection = false, nil
 
 local function startNoclip()
     if noclipConnection then noclipConnection:Disconnect() end
     noclipEnabled = true
     noclipConnection = RunService.Stepped:Connect(function()
-        if not noclipEnabled then return end
-        local char = player.Character
-        if not char then return end
-        for _, part in ipairs(char:GetDescendants()) do
+        if not noclipEnabled or not player.Character then return end
+        for _, part in ipairs(player.Character:GetDescendants()) do
             if part:IsA("BasePart") then part.CanCollide = false end
         end
     end)
@@ -518,45 +434,34 @@ end
 local function stopNoclip()
     noclipEnabled = false
     if noclipConnection then noclipConnection:Disconnect(); noclipConnection = nil end
-    local char = player.Character
-    if char then
-        for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Name ~= "Head" then
-                part.CanCollide = true
-            end
+    if player.Character then
+        for _, part in ipairs(player.Character:GetDescendants()) do
+            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Name ~= "Head" then part.CanCollide = true end
         end
     end
 end
 
-local noclipFeature = CreateFeatureRow(scrollingFrame, "Ноклип", "Позволяет проходить сквозь стены", false, function(value)
+CreateFeatureRow(scrollingFrame, "Ноклип", "Позволяет проходить сквозь стены", false, function(value)
     if value then startNoclip() else stopNoclip() end
 end)
 
 -- ==================== АНТИ-AFK ====================
-local antiAfkEnabled = false
-local antiAfkIdleConnection = nil
-local antiAfkThread = nil
+local antiAfkEnabled, antiAfkIdleConnection, antiAfkThread = false, nil, nil
 
 local function startAntiAfk()
     if antiAfkEnabled then return end
     antiAfkEnabled = true
-
     if antiAfkIdleConnection then antiAfkIdleConnection:Disconnect() end
     antiAfkIdleConnection = player.Idled:Connect(function()
-        if not antiAfkEnabled then return end
-        pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end)
+        if antiAfkEnabled then pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end) end
     end)
-
-    if antiAfkThread then task.cancel(antiAfkThread); antiAfkThread = nil end
+    if antiAfkThread then task.cancel(antiAfkThread) end
     antiAfkThread = task.spawn(function()
         while antiAfkEnabled do
             task.wait(60)
             if not antiAfkEnabled then break end
-            local char = player.Character
-            if char then
-                local humanoid = char:FindFirstChildOfClass("Humanoid")
-                if humanoid and humanoid.Health > 0 then humanoid.Jump = true end
-            end
+            local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid and humanoid.Health > 0 then humanoid.Jump = true end
         end
     end)
 end
@@ -567,64 +472,73 @@ local function stopAntiAfk()
     if antiAfkThread then task.cancel(antiAfkThread); antiAfkThread = nil end
 end
 
--- ==================== АВТОФАРМ + РЕДЖОЙН ====================
+-- ==================== АВТОФАРМ + УМНЫЙ РЕДЖОЙН ====================
 local autoFarmEnabled = false
 local AUTOFLY_SPEED = 400
-local autoFarmDeathConn = nil
+local teleportTargets = {}
 
-local teleportTargets = {
-    workspace.BoatStages.NormalStages.CaveStage1.DarknessPart,
-    workspace.BoatStages.NormalStages.CaveStage2.DarknessPart,
-    workspace.BoatStages.NormalStages.CaveStage3.DarknessPart,
-    workspace.BoatStages.NormalStages.CaveStage4.DarknessPart,
-    workspace.BoatStages.NormalStages.CaveStage5.DarknessPart,
-    workspace.BoatStages.NormalStages.CaveStage6.DarknessPart,
-    workspace.BoatStages.NormalStages.CaveStage7.DarknessPart,
-    workspace.BoatStages.NormalStages.CaveStage8.DarknessPart,
-    workspace.BoatStages.NormalStages.CaveStage9.DarknessPart,
-    workspace.BoatStages.NormalStages.CaveStage10.DarknessPart,
-    workspace.BoatStages.NormalStages.TheEnd.GoldenChest.Trigger
-}
-
-local function rejoinServer()
-    -- Ставим флаг, чтобы после перезахода автофарм включился сам
-    getgenv().AutoFarmRejoin = true
-    pcall(function()
-        TeleportService:Teleport(game.PlaceId, player)
-    end)
+-- Безопасный сбор целей, чтобы скрипт не ломался, если карта не прогрузилась
+local function updateTargets()
+    teleportTargets = {}
+    local stages = workspace:FindFirstChild("BoatStages")
+    local normal = stages and stages:FindFirstChild("NormalStages")
+    if normal then
+        for i = 1, 10 do
+            local stage = normal:FindFirstChild("CaveStage" .. i)
+            local dp = stage and stage:FindFirstChild("DarknessPart")
+            if dp then table.insert(teleportTargets, dp) end
+        end
+        local theEnd = normal:FindFirstChild("TheEnd")
+        local gc = theEnd and theEnd:FindFirstChild("GoldenChest")
+        local trig = gc and gc:FindFirstChild("Trigger")
+        if trig then table.insert(teleportTargets, trig) end
+    end
 end
 
--- Ноклип для автофарма
+-- Сохранение флага (чтобы после вылета автофарм включился сам)
+local function saveAutoFarmState()
+    if writefile then pcall(function() writefile("AutoFarmRejoin.txt", "true") end) end
+    getgenv().AutoFarmRejoin = true
+end
+
+-- ПЕРЕХВАТ ВЫКИДЫВАНИЯ (Kick) 
+local oldKick = player.Kick
+player.Kick = function(self, reason)
+    if autoFarmEnabled then
+        saveAutoFarmState()
+        local success = pcall(function()
+            TeleportService:Teleport(game.PlaceId, player)
+        end)
+        if success then return end -- Если телепорт сработал, отменяем кик
+    end
+    return oldKick(self, reason)
+end
+
 local afNoclipConn = nil
 local function afNoclipStart()
     if afNoclipConn then afNoclipConn:Disconnect() end
     afNoclipConn = RunService.Stepped:Connect(function()
-        local char = player.Character
-        if char then
-            for _, part in ipairs(char:GetDescendants()) do
+        if player.Character then
+            for _, part in ipairs(player.Character:GetDescendants()) do
                 if part:IsA("BasePart") then part.CanCollide = false end
             end
         end
     end)
 end
-local function afNoclipStop()
-    if afNoclipConn then afNoclipConn:Disconnect(); afNoclipConn = nil end
-end
+local function afNoclipStop() if afNoclipConn then afNoclipConn:Disconnect(); afNoclipConn = nil end end
 
 local function flyTo(rootPart, targetPos, speed)
     while autoFarmEnabled do
         if not rootPart or not rootPart.Parent then return false end
         local current = rootPart.Position
         local direction = targetPos - current
-        local distance = direction.Magnitude
-        if distance < 1 then
+        if direction.Magnitude < 1 then
             rootPart.CFrame = CFrame.new(targetPos)
             rootPart.Velocity = Vector3.zero
             return true
         end
         local dt = RunService.Heartbeat:Wait()
-        local move = direction.Unit * math.min(speed * dt, distance)
-        rootPart.CFrame = CFrame.new(current + move)
+        rootPart.CFrame = CFrame.new(current + direction.Unit * math.min(speed * dt, direction.Magnitude))
         rootPart.Velocity = Vector3.zero
     end
     return false
@@ -641,22 +555,16 @@ local function holdPosition(rootPart, position, duration)
     end
 end
 
+-- Основной цикл (БЕЗ принудительного реджойна)
 local function autoFarmLoop()
     while autoFarmEnabled do
+        updateTargets() -- Обновляем цели на случай перезагрузки карты
+        
         local character = player.Character
         if not character then task.wait(1); continue end
         local humanoid = character:WaitForChild("Humanoid", 10)
         local rootPart = character:WaitForChild("HumanoidRootPart", 10)
         if not humanoid or not rootPart then task.wait(1); continue end
-
-        -- Слежка за смертью (если вдруг умрем)
-        if autoFarmDeathConn then autoFarmDeathConn:Disconnect() end
-        autoFarmDeathConn = humanoid.Died:Connect(function()
-            if autoFarmEnabled then
-                task.wait(2)
-                rejoinServer()
-            end
-        end)
 
         enableGodMode()
         afNoclipStart()
@@ -665,26 +573,22 @@ local function autoFarmLoop()
             if not autoFarmEnabled or not character.Parent then break end
             if not target or not target:IsA("BasePart") then continue end
 
-            if i == #teleportTargets then
+            if i == #teleportTargets then -- Золотой сундук
                 local abovePos = target.Position + Vector3.new(0, 12, 0)
                 flyTo(rootPart, abovePos, AUTOFLY_SPEED)
                 if not autoFarmEnabled then break end
                 flyTo(rootPart, target.Position, 40)
                 if not autoFarmEnabled then break end
                 holdPosition(rootPart, target.Position, 5)
-            else
+            else -- Пещеры
                 flyTo(rootPart, target.Position + Vector3.new(0, 3, 0), AUTOFLY_SPEED)
             end
         end
 
         afNoclipStop()
-
-        -- Вместо убийства персонажа делаем реджойн
-        if autoFarmEnabled then
-            task.wait(2)
-            rejoinServer()
-            break 
-        end
+        
+        -- Вместо телепорта просто ждем и начинаем круг заново на этом же сервере
+        task.wait(2)
     end
 end
 
@@ -707,49 +611,38 @@ local function stopAutoFarm()
     afNoclipStop()
     disableGodMode()
     stopAntiAfk()
-    if autoFarmDeathConn then autoFarmDeathConn:Disconnect(); autoFarmDeathConn = nil end
 end
 
 local autoFarmFeature = CreateFeatureRow(
     scrollingFrame,
     "Автофарм",
-    "Фармит сундук и переподключается на новый сервер",
+    "Фармит сундук по кругу. При вылете перезайдет и включится сам.",
     false,
-    function(value)
-        if value then startAutoFarm() else stopAutoFarm() end
-    end
+    function(value) if value then startAutoFarm() else stopAutoFarm() end end
 )
 
--- ==================== АВТО-ВКЛЮЧЕНИЕ ПОСЛЕ РЕДЖОЙНА ====================
+-- ==================== ПРОВЕРКА НА АВТО-ВКЛЮЧЕНИЕ ПОСЛЕ ВЫЛЕТА ====================
 task.spawn(function()
+    local shouldAutoFarm = false
     if getgenv().AutoFarmRejoin then
-        getgenv().AutoFarmRejoin = nil -- Сбрасываем флаг
-        task.wait(4) -- Ждем загрузки сервера
-        print("[Auto-Rejoin] Обнаружен флаг! Автоматически включаем автофарм...")
-        if autoFarmFeature and autoFarmFeature.SetValue then
-            autoFarmFeature.SetValue(true)
-        else
-            startAutoFarm()
-        end
+        shouldAutoFarm = true
+        getgenv().AutoFarmRejoin = nil
+    elseif isfile and isfile("AutoFarmRejoin.txt") then
+        shouldAutoFarm = true
+        pcall(function() delfile("AutoFarmRejoin.txt") end)
+    end
+
+    if shouldAutoFarm then
+        task.wait(4) -- Ждем загрузки игры
+        print("[Auto-Rejoin] Обнаружен флаг вылета! Автоматически включаем автофарм...")
+        autoFarmFeature.SetValue(true)
     end
 end)
 
 -- ==================== ОСТАЛЬНОЕ ====================
-btnMinimize.MouseButton1Click:Connect(function()
-    mainFrame.Visible = false
-    floatingButton.Visible = true
-end)
-
-floatingButton.MouseButton1Click:Connect(function()
-    mainFrame.Visible = true
-    floatingButton.Visible = false
-end)
-
-btnClose.MouseButton1Click:Connect(function()
-    stopAutoFarm()
-    stopFly()
-    screenGui:Destroy()
-end)
+btnMinimize.MouseButton1Click:Connect(function() mainFrame.Visible = false; floatingButton.Visible = true end)
+floatingButton.MouseButton1Click:Connect(function() mainFrame.Visible = true; floatingButton.Visible = false end)
+btnClose.MouseButton1Click:Connect(function() stopAutoFarm(); stopFly(); screenGui:Destroy() end)
 
 player.CharacterAdded:Connect(function(char)
     if autoFarmEnabled then
@@ -758,13 +651,10 @@ player.CharacterAdded:Connect(function(char)
             if humanoid and autoFarmEnabled then enableGodMode() end
         end)
     end
-
     task.wait(0.2)
     for _, feature in ipairs(allFeatures) do
-        if feature.GetValue() and feature.onToggle then
-            if feature.Name ~= "Автофарм" then
-                pcall(feature.onToggle, true)
-            end
+        if feature.GetValue() and feature.onToggle and feature.Name ~= "Автофарм" then
+            pcall(feature.onToggle, true)
         end
     end
 end)
