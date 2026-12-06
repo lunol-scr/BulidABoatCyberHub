@@ -31,7 +31,10 @@ local function destroyOldGUIs()
 end
 destroyOldGUIs()
 
--- ==================== СОХРАНЕНИЕ СОСТОЯНИЙ ====================
+-- ==================== ПЕРЕМЕННЫЕ СОСТОЯНИЙ ====================
+local autoFarmEnabled = false
+local rejoinEnabled = false
+
 local function saveStates()
     local states = {
         AutoFarm = autoFarmEnabled,
@@ -64,7 +67,7 @@ local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "BulidABoatCyberHub"
 screenGui.ResetOnSpawn = false
 screenGui.Enabled = true
-screenGui.DisplayOrder = 999 -- Поднимаем меню выше всех
+screenGui.DisplayOrder = 999
 screenGui.Parent = playerGui
 
 local mainFrame = Instance.new("Frame")
@@ -81,6 +84,7 @@ topBar.Size = UDim2.new(1, 0, 0, 30)
 topBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 topBar.BorderSizePixel = 0
 topBar.ZIndex = 3
+topBar.Active = true
 topBar.Parent = mainFrame
 
 local titleLabel = Instance.new("TextLabel")
@@ -95,7 +99,30 @@ titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.ZIndex = 3
 titleLabel.Parent = topBar
 
--- Ручное перетаскивание (не блокирует кнопки)
+-- Кнопки управления
+local btnMinimize = Instance.new("TextButton")
+btnMinimize.Size = UDim2.new(0, 30, 0, 30)
+btnMinimize.Position = UDim2.new(1, -70, 0, 0)
+btnMinimize.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+btnMinimize.Text = "-"
+btnMinimize.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnMinimize.Font = Enum.Font.GothamBold
+btnMinimize.TextSize = 16
+btnMinimize.ZIndex = 5 -- Поднимаем выше перетаскивания
+btnMinimize.Parent = topBar
+
+local btnClose = Instance.new("TextButton")
+btnClose.Size = UDim2.new(0, 30, 0, 30)
+btnClose.Position = UDim2.new(1, -35, 0, 0)
+btnClose.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+btnClose.Text = "X"
+btnClose.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnClose.Font = Enum.Font.GothamBold
+btnClose.TextSize = 16
+btnClose.ZIndex = 5 -- Поднимаем выше перетаскивания
+btnClose.Parent = topBar
+
+-- Ручное перетаскивание
 local dragging = false
 local dragStart, startPos
 topBar.InputBegan:Connect(function(input)
@@ -115,28 +142,6 @@ UserInputService.InputChanged:Connect(function(input)
         mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
     end
 end)
-
-local btnMinimize = Instance.new("TextButton")
-btnMinimize.Size = UDim2.new(0, 30, 0, 30)
-btnMinimize.Position = UDim2.new(1, -70, 0, 0)
-btnMinimize.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-btnMinimize.Text = "-"
-btnMinimize.TextColor3 = Color3.fromRGB(255, 255, 255)
-btnMinimize.Font = Enum.Font.GothamBold
-btnMinimize.TextSize = 16
-btnMinimize.ZIndex = 4
-btnMinimize.Parent = topBar
-
-local btnClose = Instance.new("TextButton")
-btnClose.Size = UDim2.new(0, 30, 0, 30)
-btnClose.Position = UDim2.new(1, -35, 0, 0)
-btnClose.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
-btnClose.Text = "X"
-btnClose.TextColor3 = Color3.fromRGB(255, 255, 255)
-btnClose.Font = Enum.Font.GothamBold
-btnClose.TextSize = 16
-btnClose.ZIndex = 4
-btnClose.Parent = topBar
 
 local floatingButton = Instance.new("TextButton")
 floatingButton.Size = UDim2.new(0, 200, 0, 40)
@@ -264,17 +269,13 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
     return featureObj
 end
 
--- ==================== ПЕРЕМЕННЫЕ СОСТОЯНИЙ ====================
-local autoFarmEnabled = false
-local rejoinEnabled = false
-
 -- ==================== ПОЛЁТ С ПОДДЕРЖКОЙ ТЕЛЕФОНА ====================
 local currentSpeed = 50
 local flyControlsGui = Instance.new("Frame")
 flyControlsGui.Size = UDim2.new(1, 0, 1, 0)
 flyControlsGui.BackgroundTransparency = 1
 flyControlsGui.Visible = false
-flyControlsGui.ZIndex = 1 -- Ниже меню, чтобы не перекрывать кнопки
+flyControlsGui.ZIndex = 1
 flyControlsGui.Parent = screenGui
 
 local joystickBG = Instance.new("Frame")
@@ -608,7 +609,7 @@ local function autoFarmLoop()
         end
 
         afNoclipStop()
-        task.wait(2) -- Ждем и начинаем круг заново
+        task.wait(2)
     end
 end
 
@@ -644,16 +645,18 @@ local autoFarmFeature = CreateFeatureRow(
     end
 )
 
--- ==================== АВТО-РЕДЖОЙН (Отдельный) ====================
-local oldKick = player.Kick
-player.Kick = function(self, reason)
-    if rejoinEnabled then
-        saveStates()
-        local success = pcall(function() TeleportService:Teleport(game.PlaceId, player) end)
-        if success then return end
+-- ==================== АВТО-РЕДЖОЙН ====================
+pcall(function()
+    local oldKick = player.Kick
+    player.Kick = function(self, reason)
+        if rejoinEnabled then
+            saveStates()
+            TeleportService:Teleport(game.PlaceId, player)
+            return
+        end
+        return oldKick(self, reason)
     end
-    return oldKick(self, reason)
-end
+end)
 
 local rejoinFeature = CreateFeatureRow(
     scrollingFrame,
@@ -676,7 +679,7 @@ task.spawn(function()
     end
 end)
 
--- ==================== ОСТАЛЬНОЕ ====================
+-- ==================== ПОДКЛЮЧЕНИЕ КНОПОК ====================
 btnMinimize.MouseButton1Click:Connect(function() 
     mainFrame.Visible = false 
     floatingButton.Visible = true 
@@ -690,7 +693,7 @@ end)
 btnClose.MouseButton1Click:Connect(function() 
     stopAutoFarm()
     stopFly()
-    saveStates() -- Сохраняем, если закрыли вручную
+    saveStates()
     screenGui:Destroy() 
 end)
 
