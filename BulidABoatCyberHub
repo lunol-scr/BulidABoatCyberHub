@@ -586,47 +586,61 @@ end
 
 local function autoFarmLoop()
     while autoFarmEnabled do
-        updateTargets()
-        
-        local character = player.Character
-        if not character then task.wait(1); continue end
-        local humanoid = character:WaitForChild("Humanoid", 10)
-        local rootPart = character:WaitForChild("HumanoidRootPart", 10)
-        if not humanoid or not rootPart then task.wait(1); continue end
+        -- Защита pcall гарантирует, что цикл не сломается даже при ошибке
+        local success, err = pcall(function()
+            updateTargets()
+            
+            local character = player.Character
+            if not character then player.CharacterAdded:Wait(); character = player.Character end
+            local humanoid = character:WaitForChild("Humanoid", 10)
+            local rootPart = character:WaitForChild("HumanoidRootPart", 10)
+            if not humanoid or not rootPart then return end
 
-        enableGodMode()
-        afNoclipStart()
+            enableGodMode()
+            afNoclipStart()
 
-        for i, target in ipairs(teleportTargets) do
-            if not autoFarmEnabled or not character.Parent or not humanoid.Parent or humanoid.Health <= 0 then break end
-            if not target or not target:IsA("BasePart") then continue end
+            for i, target in ipairs(teleportTargets) do
+                if not autoFarmEnabled or not character.Parent or humanoid.Health <= 0 then break end
+                if not target or not target:IsA("BasePart") then continue end
 
-            if i == #teleportTargets then
-                local abovePos = target.Position + Vector3.new(0, 12, 0)
-                flyTo(rootPart, abovePos, AUTOFLY_SPEED)
-                if not autoFarmEnabled or humanoid.Health <= 0 then break end
-                
-                flyTo(rootPart, target.Position, 40)
-                if not autoFarmEnabled or humanoid.Health <= 0 then break end
-                
-                holdPosition(rootPart, target.Position, 3)
-                break -- ВАЖНО: Останавливаем цикл, чтобы не лететь обратно
-            else
-                flyTo(rootPart, target.Position + Vector3.new(0, 3, 0), AUTOFLY_SPEED)
+                if i == #teleportTargets then
+                    local abovePos = target.Position + Vector3.new(0, 12, 0)
+                    flyTo(rootPart, abovePos, AUTOFLY_SPEED)
+                    if not autoFarmEnabled or humanoid.Health <= 0 then break end
+                    
+                    flyTo(rootPart, target.Position, 40)
+                    if not autoFarmEnabled or humanoid.Health <= 0 then break end
+                    
+                    holdPosition(rootPart, target.Position, 3)
+                    break -- ВАЖНО: Останавливаем цикл, чтобы не лететь обратно
+                else
+                    flyTo(rootPart, target.Position + Vector3.new(0, 3, 0), AUTOFLY_SPEED)
+                end
             end
-        end
 
-        afNoclipStop()
-        
-        -- После завершения круга убиваем персонажа для быстрого респавна
-        if autoFarmEnabled then
-            if humanoid and humanoid.Health > 0 then
-                humanoid.Health = 0
+            afNoclipStop()
+            disableGodMode() -- ВАЖНО: Выключаем бессмертие перед смертью, иначе он не умрет!
+
+            if autoFarmEnabled then
+                if character and humanoid and humanoid.Health > 0 then
+                    character:BreakJoints() -- Принудительно ломаем суставы
+                end
+                
+                -- Безопасное ожидание респавна (ждем, пока персонаж сменится)
+                local oldChar = character
+                local waitTime = 0
+                while player.Character == oldChar and autoFarmEnabled and waitTime < 15 do
+                    task.wait(0.2)
+                    waitTime = waitTime + 0.2
+                end
+                
+                task.wait(1) -- Даем карте прогрузиться
             end
-            -- Ждем нового персонажа (обычно 5 секунд)
-            local newChar = player.CharacterAdded:Wait()
-            newChar:WaitForChild("Humanoid", 5)
-            task.wait(1)
+        end)
+        
+        if not success then
+            warn("[Автофарм] Ошибка в цикле: " .. tostring(err))
+            task.wait(2) -- Ждем 2 секунды и пробуем снова
         end
     end
 end
@@ -635,14 +649,7 @@ local function startAutoFarm()
     if autoFarmEnabled then return end
     autoFarmEnabled = true
     startAntiAfk()
-    task.spawn(function()
-        local ok, err = pcall(autoFarmLoop)
-        if not ok then
-            warn("Ошибка автофарма: " .. tostring(err))
-            autoFarmEnabled = false
-            stopAntiAfk()
-        end
-    end)
+    task.spawn(autoFarmLoop)
 end
 
 local function stopAutoFarm()
