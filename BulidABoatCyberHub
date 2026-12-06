@@ -99,7 +99,6 @@ titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.ZIndex = 3
 titleLabel.Parent = topBar
 
--- Кнопки управления
 local btnMinimize = Instance.new("TextButton")
 btnMinimize.Size = UDim2.new(0, 30, 0, 30)
 btnMinimize.Position = UDim2.new(1, -70, 0, 0)
@@ -108,7 +107,7 @@ btnMinimize.Text = "-"
 btnMinimize.TextColor3 = Color3.fromRGB(255, 255, 255)
 btnMinimize.Font = Enum.Font.GothamBold
 btnMinimize.TextSize = 16
-btnMinimize.ZIndex = 5 -- Поднимаем выше перетаскивания
+btnMinimize.ZIndex = 5
 btnMinimize.Parent = topBar
 
 local btnClose = Instance.new("TextButton")
@@ -119,10 +118,10 @@ btnClose.Text = "X"
 btnClose.TextColor3 = Color3.fromRGB(255, 255, 255)
 btnClose.Font = Enum.Font.GothamBold
 btnClose.TextSize = 16
-btnClose.ZIndex = 5 -- Поднимаем выше перетаскивания
+btnClose.ZIndex = 5
 btnClose.Parent = topBar
 
--- Ручное перетаскивание
+-- Перетаскивание
 local dragging = false
 local dragStart, startPos
 topBar.InputBegan:Connect(function(input)
@@ -554,6 +553,9 @@ local function afNoclipStop() if afNoclipConn then afNoclipConn:Disconnect(); af
 local function flyTo(rootPart, targetPos, speed)
     while autoFarmEnabled do
         if not rootPart or not rootPart.Parent then return false end
+        local humanoid = rootPart.Parent:FindFirstChildOfClass("Humanoid")
+        if humanoid and humanoid.Health <= 0 then return false end
+        
         local current = rootPart.Position
         local direction = targetPos - current
         if direction.Magnitude < 1 then
@@ -572,6 +574,9 @@ local function holdPosition(rootPart, position, duration)
     local startTime = tick()
     while tick() - startTime < duration and autoFarmEnabled do
         if rootPart and rootPart.Parent then
+            local humanoid = rootPart.Parent:FindFirstChildOfClass("Humanoid")
+            if humanoid and humanoid.Health <= 0 then break end
+            
             rootPart.CFrame = CFrame.new(position)
             rootPart.Velocity = Vector3.zero
         end
@@ -593,23 +598,36 @@ local function autoFarmLoop()
         afNoclipStart()
 
         for i, target in ipairs(teleportTargets) do
-            if not autoFarmEnabled or not character.Parent then break end
+            if not autoFarmEnabled or not character.Parent or not humanoid.Parent or humanoid.Health <= 0 then break end
             if not target or not target:IsA("BasePart") then continue end
 
             if i == #teleportTargets then
                 local abovePos = target.Position + Vector3.new(0, 12, 0)
                 flyTo(rootPart, abovePos, AUTOFLY_SPEED)
-                if not autoFarmEnabled then break end
+                if not autoFarmEnabled or humanoid.Health <= 0 then break end
+                
                 flyTo(rootPart, target.Position, 40)
-                if not autoFarmEnabled then break end
-                holdPosition(rootPart, target.Position, 5)
+                if not autoFarmEnabled or humanoid.Health <= 0 then break end
+                
+                holdPosition(rootPart, target.Position, 3)
+                break -- ВАЖНО: Останавливаем цикл, чтобы не лететь обратно
             else
                 flyTo(rootPart, target.Position + Vector3.new(0, 3, 0), AUTOFLY_SPEED)
             end
         end
 
         afNoclipStop()
-        task.wait(2)
+        
+        -- После завершения круга убиваем персонажа для быстрого респавна
+        if autoFarmEnabled then
+            if humanoid and humanoid.Health > 0 then
+                humanoid.Health = 0
+            end
+            -- Ждем нового персонажа (обычно 5 секунд)
+            local newChar = player.CharacterAdded:Wait()
+            newChar:WaitForChild("Humanoid", 5)
+            task.wait(1)
+        end
     end
 end
 
