@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local VirtualUser = game:GetService("VirtualUser")
 local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
 if not player then return end
@@ -30,11 +31,40 @@ local function destroyOldGUIs()
 end
 destroyOldGUIs()
 
+-- ==================== СОХРАНЕНИЕ СОСТОЯНИЙ ====================
+local function saveStates()
+    local states = {
+        AutoFarm = autoFarmEnabled,
+        AutoRejoin = rejoinEnabled
+    }
+    getgenv().BulidABoatStates = states
+    if writefile then
+        pcall(function()
+            writefile("BulidABoatCyberHub_States.json", HttpService:JSONEncode(states))
+        end)
+    end
+end
+
+local function loadStates()
+    local states = nil
+    if getgenv().BulidABoatStates then
+        states = getgenv().BulidABoatStates
+        getgenv().BulidABoatStates = nil
+    elseif isfile and isfile("BulidABoatCyberHub_States.json") then
+        pcall(function()
+            states = HttpService:JSONDecode(readfile("BulidABoatCyberHub_States.json"))
+            delfile("BulidABoatCyberHub_States.json")
+        end)
+    end
+    return states
+end
+
 -- ==================== СОЗДАНИЕ GUI ====================
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "BulidABoatCyberHub"
 screenGui.ResetOnSpawn = false
 screenGui.Enabled = true
+screenGui.DisplayOrder = 999 -- Поднимаем меню выше всех
 screenGui.Parent = playerGui
 
 local mainFrame = Instance.new("Frame")
@@ -43,12 +73,14 @@ mainFrame.Position = UDim2.new(0.5, -150, 0.5, -200)
 mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
+mainFrame.ZIndex = 2
 mainFrame.Parent = screenGui
 
 local topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, 0, 0, 30)
 topBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 topBar.BorderSizePixel = 0
+topBar.ZIndex = 3
 topBar.Parent = mainFrame
 
 local titleLabel = Instance.new("TextLabel")
@@ -60,33 +92,29 @@ titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 titleLabel.Font = Enum.Font.GothamBold
 titleLabel.TextSize = 16
 titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.ZIndex = 3
 titleLabel.Parent = topBar
 
-local dragSupported = pcall(function()
-    local dragDetector = Instance.new("UIDragDetector")
-    dragDetector.Target = mainFrame
-    dragDetector.Parent = topBar
+-- Ручное перетаскивание (не блокирует кнопки)
+local dragging = false
+local dragStart, startPos
+topBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
 end)
 
-if not dragSupported then
-    local dragging, dragOffset = false, Vector2.new(0, 0)
-    topBar.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            local mousePos = UserInputService:GetMouseLocation()
-            dragOffset = Vector2.new(mousePos.X - mainFrame.AbsolutePosition.X, mousePos.Y - mainFrame.AbsolutePosition.Y)
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            local mousePos = UserInputService:GetMouseLocation()
-            mainFrame.Position = UDim2.new(0, mousePos.X - dragOffset.X, 0, mousePos.Y - dragOffset.Y)
-        end
-    end)
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
-    end)
-end
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
 
 local btnMinimize = Instance.new("TextButton")
 btnMinimize.Size = UDim2.new(0, 30, 0, 30)
@@ -96,7 +124,8 @@ btnMinimize.Text = "-"
 btnMinimize.TextColor3 = Color3.fromRGB(255, 255, 255)
 btnMinimize.Font = Enum.Font.GothamBold
 btnMinimize.TextSize = 16
-btnMinimize.Parent = mainFrame
+btnMinimize.ZIndex = 4
+btnMinimize.Parent = topBar
 
 local btnClose = Instance.new("TextButton")
 btnClose.Size = UDim2.new(0, 30, 0, 30)
@@ -106,7 +135,8 @@ btnClose.Text = "X"
 btnClose.TextColor3 = Color3.fromRGB(255, 255, 255)
 btnClose.Font = Enum.Font.GothamBold
 btnClose.TextSize = 16
-btnClose.Parent = mainFrame
+btnClose.ZIndex = 4
+btnClose.Parent = topBar
 
 local floatingButton = Instance.new("TextButton")
 floatingButton.Size = UDim2.new(0, 200, 0, 40)
@@ -117,12 +147,14 @@ floatingButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 floatingButton.Font = Enum.Font.GothamBold
 floatingButton.TextSize = 16
 floatingButton.Visible = false
+floatingButton.ZIndex = 4
 floatingButton.Parent = screenGui
 
 local featureContainer = Instance.new("Frame")
 featureContainer.Size = UDim2.new(1, 0, 1, -60)
 featureContainer.Position = UDim2.new(0, 0, 0, 30)
 featureContainer.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+featureContainer.ZIndex = 2
 featureContainer.Parent = mainFrame
 
 local scrollingFrame = Instance.new("ScrollingFrame")
@@ -131,6 +163,7 @@ scrollingFrame.BackgroundTransparency = 1
 scrollingFrame.ScrollBarThickness = 4
 scrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
 scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+scrollingFrame.ZIndex = 2
 scrollingFrame.Parent = featureContainer
 
 local uiListLayout = Instance.new("UIListLayout")
@@ -144,6 +177,7 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, -20, 0, 80)
     row.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    row.ZIndex = 2
     row.Parent = parent
 
     local nameLabel = Instance.new("TextLabel")
@@ -155,6 +189,7 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
     nameLabel.Font = Enum.Font.GothamSemibold
     nameLabel.TextSize = 14
     nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    nameLabel.ZIndex = 2
     nameLabel.Parent = row
 
     local descLabel = Instance.new("TextLabel")
@@ -167,18 +202,21 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
     descLabel.TextSize = 12
     descLabel.TextXAlignment = Enum.TextXAlignment.Left
     descLabel.TextWrapped = true
+    descLabel.ZIndex = 2
     descLabel.Parent = row
 
     local toggleFrame = Instance.new("Frame")
     toggleFrame.Size = UDim2.new(0, 50, 0, 24)
     toggleFrame.Position = UDim2.new(1, -60, 0, 10)
     toggleFrame.BackgroundColor3 = initialValue and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(80, 80, 80)
+    toggleFrame.ZIndex = 2
     toggleFrame.Parent = row
 
     local knob = Instance.new("Frame")
     knob.Size = UDim2.new(0, 20, 0, 20)
     knob.Position = initialValue and UDim2.new(1, -22, 0, 2) or UDim2.new(0, 2, 0, 2)
     knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    knob.ZIndex = 3
     knob.Parent = toggleFrame
 
     local stateLabel = Instance.new("TextLabel")
@@ -188,6 +226,7 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
     stateLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
     stateLabel.Font = Enum.Font.GothamBold
     stateLabel.TextSize = 8
+    stateLabel.ZIndex = 3
     stateLabel.Parent = knob
 
     local isOn = initialValue
@@ -201,6 +240,7 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
     toggleButton.Size = UDim2.new(1, 0, 1, 0)
     toggleButton.BackgroundTransparency = 1
     toggleButton.Text = ""
+    toggleButton.ZIndex = 4
     toggleButton.Parent = toggleFrame
     
     toggleButton.MouseButton1Click:Connect(function()
@@ -224,13 +264,17 @@ local function CreateFeatureRow(parent, name, description, initialValue, onToggl
     return featureObj
 end
 
+-- ==================== ПЕРЕМЕННЫЕ СОСТОЯНИЙ ====================
+local autoFarmEnabled = false
+local rejoinEnabled = false
+
 -- ==================== ПОЛЁТ С ПОДДЕРЖКОЙ ТЕЛЕФОНА ====================
 local currentSpeed = 50
 local flyControlsGui = Instance.new("Frame")
 flyControlsGui.Size = UDim2.new(1, 0, 1, 0)
 flyControlsGui.BackgroundTransparency = 1
 flyControlsGui.Visible = false
-flyControlsGui.ZIndex = 50
+flyControlsGui.ZIndex = 1 -- Ниже меню, чтобы не перекрывать кнопки
 flyControlsGui.Parent = screenGui
 
 local joystickBG = Instance.new("Frame")
@@ -238,7 +282,7 @@ joystickBG.Size = UDim2.fromOffset(130, 130)
 joystickBG.Position = UDim2.new(0, 30, 1, -170)
 joystickBG.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
 joystickBG.BackgroundTransparency = 0.4
-joystickBG.ZIndex = 50
+joystickBG.ZIndex = 1
 joystickBG.Parent = flyControlsGui
 
 local joystickBGCorner = Instance.new("UICorner")
@@ -250,7 +294,7 @@ joystickKnob.Size = UDim2.fromOffset(55, 55)
 joystickKnob.AnchorPoint = Vector2.new(0.5, 0.5)
 joystickKnob.Position = UDim2.new(0.5, 0, 0.5, 0)
 joystickKnob.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
-joystickKnob.ZIndex = 51
+joystickKnob.ZIndex = 2
 joystickKnob.Parent = joystickBG
 
 local joystickKnobCorner = Instance.new("UICorner")
@@ -266,7 +310,7 @@ upButton.Text = "▲"
 upButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 upButton.Font = Enum.Font.GothamBold
 upButton.TextSize = 22
-upButton.ZIndex = 50
+upButton.ZIndex = 1
 upButton.Parent = flyControlsGui
 
 local downButton = Instance.new("TextButton")
@@ -278,7 +322,7 @@ downButton.Text = "▼"
 downButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 downButton.Font = Enum.Font.GothamBold
 downButton.TextSize = 22
-downButton.ZIndex = 50
+downButton.ZIndex = 1
 downButton.Parent = flyControlsGui
 
 local joystickVector = Vector2.new(0, 0)
@@ -472,12 +516,10 @@ local function stopAntiAfk()
     if antiAfkThread then task.cancel(antiAfkThread); antiAfkThread = nil end
 end
 
--- ==================== АВТОФАРМ + УМНЫЙ РЕДЖОЙН ====================
-local autoFarmEnabled = false
+-- ==================== АВТОФАРМ ====================
 local AUTOFLY_SPEED = 400
 local teleportTargets = {}
 
--- Безопасный сбор целей, чтобы скрипт не ломался, если карта не прогрузилась
 local function updateTargets()
     teleportTargets = {}
     local stages = workspace:FindFirstChild("BoatStages")
@@ -493,25 +535,6 @@ local function updateTargets()
         local trig = gc and gc:FindFirstChild("Trigger")
         if trig then table.insert(teleportTargets, trig) end
     end
-end
-
--- Сохранение флага (чтобы после вылета автофарм включился сам)
-local function saveAutoFarmState()
-    if writefile then pcall(function() writefile("AutoFarmRejoin.txt", "true") end) end
-    getgenv().AutoFarmRejoin = true
-end
-
--- ПЕРЕХВАТ ВЫКИДЫВАНИЯ (Kick) 
-local oldKick = player.Kick
-player.Kick = function(self, reason)
-    if autoFarmEnabled then
-        saveAutoFarmState()
-        local success = pcall(function()
-            TeleportService:Teleport(game.PlaceId, player)
-        end)
-        if success then return end -- Если телепорт сработал, отменяем кик
-    end
-    return oldKick(self, reason)
 end
 
 local afNoclipConn = nil
@@ -555,10 +578,9 @@ local function holdPosition(rootPart, position, duration)
     end
 end
 
--- Основной цикл (БЕЗ принудительного реджойна)
 local function autoFarmLoop()
     while autoFarmEnabled do
-        updateTargets() -- Обновляем цели на случай перезагрузки карты
+        updateTargets()
         
         local character = player.Character
         if not character then task.wait(1); continue end
@@ -573,22 +595,20 @@ local function autoFarmLoop()
             if not autoFarmEnabled or not character.Parent then break end
             if not target or not target:IsA("BasePart") then continue end
 
-            if i == #teleportTargets then -- Золотой сундук
+            if i == #teleportTargets then
                 local abovePos = target.Position + Vector3.new(0, 12, 0)
                 flyTo(rootPart, abovePos, AUTOFLY_SPEED)
                 if not autoFarmEnabled then break end
                 flyTo(rootPart, target.Position, 40)
                 if not autoFarmEnabled then break end
                 holdPosition(rootPart, target.Position, 5)
-            else -- Пещеры
+            else
                 flyTo(rootPart, target.Position + Vector3.new(0, 3, 0), AUTOFLY_SPEED)
             end
         end
 
         afNoclipStop()
-        
-        -- Вместо телепорта просто ждем и начинаем круг заново на этом же сервере
-        task.wait(2)
+        task.wait(2) -- Ждем и начинаем круг заново
     end
 end
 
@@ -616,33 +636,63 @@ end
 local autoFarmFeature = CreateFeatureRow(
     scrollingFrame,
     "Автофарм",
-    "Фармит сундук по кругу. При вылете перезайдет и включится сам.",
+    "Фармит сундук по кругу",
     false,
-    function(value) if value then startAutoFarm() else stopAutoFarm() end end
+    function(value) 
+        if value then startAutoFarm() else stopAutoFarm() end 
+        saveStates()
+    end
+)
+
+-- ==================== АВТО-РЕДЖОЙН (Отдельный) ====================
+local oldKick = player.Kick
+player.Kick = function(self, reason)
+    if rejoinEnabled then
+        saveStates()
+        local success = pcall(function() TeleportService:Teleport(game.PlaceId, player) end)
+        if success then return end
+    end
+    return oldKick(self, reason)
+end
+
+local rejoinFeature = CreateFeatureRow(
+    scrollingFrame,
+    "Авто-реджойн",
+    "Перезаходит на новый сервер при вылете или кике",
+    false,
+    function(value)
+        rejoinEnabled = value
+        saveStates()
+    end
 )
 
 -- ==================== ПРОВЕРКА НА АВТО-ВКЛЮЧЕНИЕ ПОСЛЕ ВЫЛЕТА ====================
 task.spawn(function()
-    local shouldAutoFarm = false
-    if getgenv().AutoFarmRejoin then
-        shouldAutoFarm = true
-        getgenv().AutoFarmRejoin = nil
-    elseif isfile and isfile("AutoFarmRejoin.txt") then
-        shouldAutoFarm = true
-        pcall(function() delfile("AutoFarmRejoin.txt") end)
-    end
-
-    if shouldAutoFarm then
-        task.wait(4) -- Ждем загрузки игры
-        print("[Auto-Rejoin] Обнаружен флаг вылета! Автоматически включаем автофарм...")
-        autoFarmFeature.SetValue(true)
+    local states = loadStates()
+    if states then
+        task.wait(3)
+        if states.AutoRejoin then rejoinFeature.SetValue(true) end
+        if states.AutoFarm then autoFarmFeature.SetValue(true) end
     end
 end)
 
 -- ==================== ОСТАЛЬНОЕ ====================
-btnMinimize.MouseButton1Click:Connect(function() mainFrame.Visible = false; floatingButton.Visible = true end)
-floatingButton.MouseButton1Click:Connect(function() mainFrame.Visible = true; floatingButton.Visible = false end)
-btnClose.MouseButton1Click:Connect(function() stopAutoFarm(); stopFly(); screenGui:Destroy() end)
+btnMinimize.MouseButton1Click:Connect(function() 
+    mainFrame.Visible = false 
+    floatingButton.Visible = true 
+end)
+
+floatingButton.MouseButton1Click:Connect(function() 
+    mainFrame.Visible = true 
+    floatingButton.Visible = false 
+end)
+
+btnClose.MouseButton1Click:Connect(function() 
+    stopAutoFarm()
+    stopFly()
+    saveStates() -- Сохраняем, если закрыли вручную
+    screenGui:Destroy() 
+end)
 
 player.CharacterAdded:Connect(function(char)
     if autoFarmEnabled then
